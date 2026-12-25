@@ -1,0 +1,12 @@
+{
+  "click_position": [967, 334],
+  "coordinate_origin": "window",
+  "clicks_per_second": 60,
+  "fish_threshold": 0.78,
+  "fish_scales": [0.75, 1.0, 1.25, 1.5, 2.0],
+  "fish_wait_timeout_seconds": 30,
+  "reel_timeout_seconds": 45,
+  "fish_disappear_seconds": 0.6,
+  "repeat_delay_seconds": 5.0,
+  "hold_seconds": 1.1
+}

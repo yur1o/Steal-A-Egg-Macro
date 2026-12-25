@@ -1,0 +1,9 @@
+# Made on your PC
+.venv/
+.webview/
+__pycache__/
+config.json
+*.lnk
+
+# Your own rod picture (see README)
+assets/rod_reference.png
