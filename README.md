@@ -14,7 +14,7 @@ A Windows macro for Steal A Egg on Roblox, with a small control panel that stays
 ## Setup
 
 1. Install [Python](https://www.python.org/downloads/) for Windows. Tick **Add python.exe to PATH** in the installer.
-2. Download this repo with **Code > Download ZIP** and extract it.
+2. Download `Steal-A-Egg-Macro.zip` from the [latest release](../../releases/latest) and extract it.
 3. Add a picture of your own fishing rod (see below).
 4. Open `Start Steal A Egg Macro.bat`. The first start takes longer because it installs what it needs.
 
@@ -47,3 +47,7 @@ Change them with the gear button.
 ## Credits
 
 Font: [Montserrat](https://github.com/JulietaUla/Montserrat), under the [SIL Open Font License](ui/fonts/OFL.txt).
+
+## License
+
+[MIT](LICENSE)
