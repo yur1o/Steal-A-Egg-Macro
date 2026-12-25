@@ -1,5 +1,4 @@
-// Control panel. Python owns all state; this page renders it and calls
-// window.pywebview.api.* for actions (see Panel in steal_a_egg_macro.py).
+// The control panel. Python does the work, this page shows it.
 const BAT_KEYS = ['1', '3', '4', '5', '6', '7', '8', '9', '0'];
 const DELAY_MIN = 50, DELAY_MAX = 1000;             // Same limits as Python
 const FULL_WIDTH = 520, STRIP_WIDTH = 440;          // Same widths as style.css
@@ -17,15 +16,15 @@ const $ = (id) => document.getElementById(id);
 let api = null;
 let state = null;
 let settingsOpen = false;
-let listening = null;       // binding id waiting for a new key
+let listening = null;       // hotkey being changed
 let hintError = '';
-let mode = '';              // running mode at the last render: 'fish', 'bat', 'clicker' or ''
-let stripMode = '';         // mode the small strip shows; '' = full panel
+let mode = '';              // 'fish', 'bat', 'clicker' or ''
+let stripMode = '';         // mode shown in the small strip, '' = full panel
 let resizing = false;
-let steppingDelay = false;  // a delay button is held down
-let delayNote = '', intervalNote = '';   // set when a typed value was out of range
+let steppingDelay = false;  // holding a delay button
+let delayNote = '', intervalNote = '';   // shown when a typed number was too low or high
 
-// --- Build the static bits ---------------------------------------------------
+// --- Build the keys ---------------------------------------------------
 const keyButtons = BAT_KEYS.map((key) => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -41,7 +40,7 @@ const keyButtons = BAT_KEYS.map((key) => {
   return b;
 });
 const stripKeys = BAT_KEYS.map((key) => {
-  const s = document.createElement('span');
+  const s = document.createElement('kbd');
   s.textContent = key;
   $('strip-keys').appendChild(s);
   return s;
@@ -51,7 +50,7 @@ const bindButtons = {};
 for (const b of BINDINGS) {
   const row = document.createElement('div');
   row.className = 'binding';
-  row.innerHTML = `<div class="col"><span class="binding-label">${b.label}</span>
+  row.innerHTML = `<div class="col"><span>${b.label}</span>
     <span class="caption" id="hk-${b.id}">${b.desc}</span></div>
     <button type="button" class="bind-btn" aria-describedby="hk-${b.id}"></button>`;
   const btn = row.querySelector('button');
@@ -73,7 +72,7 @@ async function call(method, ...args) {
 function setListening(id) {
   listening = id;
   hintError = '';
-  if (api) api.set_listening(!!id);   // Python ignores hotkeys while we capture one
+  if (api) api.set_listening(!!id);   // hotkeys do nothing while setting one
   render();
 }
 
@@ -95,9 +94,7 @@ async function capture(e, id) {
   await refresh();
 }
 
-// For buttons that change between start and stop. Pressing one takes focus from Roblox,
-// which already stops the mode, so the button may have changed by the time the click
-// lands: do what it said when it was pressed.
+// The button can change during the click, so do what it said when pressed.
 function onToggle(id, action) {
   let pressed = null;
   $(id).addEventListener('pointerdown', () => { pressed = action(); });
@@ -129,7 +126,7 @@ $('done').addEventListener('click', () => { toggleSettings(); $('gear').focus();
 document.querySelectorAll('[data-win]').forEach((b) =>
   b.addEventListener('click', () => call('window_action', b.dataset.win)));
 
-// Delay: type it, click for 10 ms, or hold a button to keep going. Saved on release.
+// Delay: type it, click for 10 ms, or hold to keep going.
 const clampDelay = (ms) => Math.max(DELAY_MIN, Math.min(DELAY_MAX, ms));
 function setDelay(ms) {
   delayNote = ms < DELAY_MIN ? `Changed to ${DELAY_MIN} ms, the shortest allowed`
@@ -155,16 +152,16 @@ for (const [id, step] of [['delay-down', -10], ['delay-up', 10]]) {
   });
   $(id).addEventListener('pointerup', release);
   $(id).addEventListener('pointercancel', release);
-  // detail 0 = pressed from the keyboard; mouse clicks were handled above.
+  // Keyboard presses only (detail 0).
   $(id).addEventListener('click', (e) => { if (e.detail === 0) setDelay(state.bat.delay + step); });
 }
 $('delay').addEventListener('change', () => {
   const typed = $('delay').value;
-  if (typed === '') return render();       // Left empty: keep the old value
+  if (typed === '') return render();       // empty: keep the old value
   setDelay(Math.round(Number(typed)));
 });
 
-// Auto clicker. Typed values are sent when a field is left or Enter is pressed.
+// Auto clicker. Saved when you leave a field or press Enter.
 const IV = { h: 3600000, m: 60000, s: 1000, ms: 1 };
 for (const unit of Object.keys(IV)) {
   $('iv-' + unit).addEventListener('change', async () => {
@@ -180,7 +177,7 @@ for (const unit of Object.keys(IV)) {
 for (const id of ['pos-x', 'pos-y']) {
   $(id).addEventListener('change', () => {
     if ($(id).value === '') return render();
-    // Negative is fine: that is a screen left of or above the main one.
+    // Negative is fine: a screen to the left or above.
     call('set_clicker_xy', Number($('pos-x').value) || 0, Number($('pos-y').value) || 0);
   });
 }
@@ -190,7 +187,7 @@ for (const [id, fixed] of POSITIONS) {
   $(id).addEventListener('keydown', (e) => {
     if (!e.key.startsWith('Arrow')) return;
     e.preventDefault();
-    $(fixed ? 'pos-cursor' : 'pos-fixed').focus();   // Two options: any arrow goes to the other
+    $(fixed ? 'pos-cursor' : 'pos-fixed').focus();   // any arrow switches
     call('set_clicker_fixed', !fixed);
   });
 }
@@ -207,12 +204,12 @@ const pad = (n) => String(n).padStart(2, '0');
 const clock = (t) => pad(Math.floor(t / 3600)) + ':' + pad(Math.floor(t / 60) % 60) + ':' + pad(t % 60);
 const count = (n) => n.toLocaleString('en-US');
 const plural = (n, word) => count(n) + ' ' + word + (n === 1 ? '' : 's');
-// Only touch the text when it changed, or screen readers repeat it on every update.
+// Only update changed text, or screen readers repeat it.
 const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 const setCaption = (el, [text, color]) => { setText(el, text); el.className = 'caption' + (color ? ' ' + color : ''); };
 const setLabel = (id, label) => { $(id).setAttribute('aria-label', label); $(id).title = label; };
 
-// Status line of each mode: [text, color].
+// Status text and color of each mode.
 function fishCaption(s, blocker) {
   if (blocker) return ['Stop ' + blocker + ' first', ''];
   if (s.problem) return [s.status, 'red'];
@@ -250,11 +247,11 @@ function renderToggle(id, on, noun, disabled) {
 function renderStrip(caption, blocked) {
   const s = state, fish = stripMode === 'fish', bat = stripMode === 'bat';
   const on = mode === stripMode, paused = fish && s.fish === 'paused';
-  $('strip-dot').className = 'pill-dot' + (on ? ' running' : paused ? ' paused' : '');
+  $('strip-dot').className = 'dot' + (on ? ' running' : paused ? ' paused' : '');
   setText($('strip-name'), MODE_NAMES[stripMode]);
   setText($('strip-count'), fish ? clock(s.elapsed) + '  ' + plural(s.loops, 'loop')
     : bat ? count(s.bat.presses) + (s.bat.presses === 1 ? ' press' : ' presses') : plural(s.clicker.clicks, 'click'));
-  // The live keys say more than "Switching" does.
+  // Show the live keys while switching.
   $('strip-keys').hidden = !(bat && on);
   $('strip-status').hidden = bat && on;
   setCaption($('strip-status'), caption);
@@ -265,7 +262,7 @@ function renderStrip(caption, blocked) {
 
   const key = s.hotkeys[fish ? (on ? 'pause' : 'start') : stripMode];
   $('strip-main').hidden = on && !fish;
-  $('strip-main').classList.toggle('pause', on);
+  $('strip-main').classList.toggle('start', !on);
   $('strip-main').disabled = !on && blocked;
   $('strip-icon').setAttribute('href', on ? '#i-pause' : '#i-play');
   setLabel('strip-main', (on ? 'Pause' : paused ? 'Resume' : 'Start') + ' (' + key + ')');
@@ -287,11 +284,10 @@ function render() {
   const s = state, bat = s.bat, ck = s.clicker;
   const running = s.running;
   const nowRunning = running ? 'fish' : bat.on ? 'bat' : ck.on ? 'clicker' : '';
-  // Shrink to the strip when a mode starts. It stays until expanded, so pausing or
-  // stopping doesn't pop the full panel up over the game.
+  // Shrink when a mode starts. Stays small until expanded.
   if (nowRunning && nowRunning !== mode) { stripMode = nowRunning; settingsOpen = false; }
   mode = nowRunning;
-  // Only one mode runs at a time: name of the other running mode, or ''.
+  // Name of the other running mode, or ''.
   const busy = (m) => mode && mode !== m ? MODE_NAMES[mode] : '';
   const captions = {
     fish: fishCaption(s, busy('fish')),
@@ -309,9 +305,11 @@ function render() {
   if (stripMode) renderStrip(captions[stripMode], blocked[stripMode]);
 
   const paused = !mode && s.fish === 'paused';
-  $('pill').className = 'pill' + (mode ? ' running' : paused ? ' paused' : '');
-  setText($('pill-label'), mode ? MODE_ACTIVE[mode] : paused ? 'Fishing paused' : 'Idle');
+  $('status').className = 'status' + (mode ? ' running' : paused ? ' paused' : '');
+  setText($('status-label'), mode ? MODE_ACTIVE[mode] : paused ? 'Fishing paused' : 'Idle');
   $('gear').setAttribute('aria-pressed', settingsOpen);
+  $('notice').hidden = !s.notice;
+  setText($('notice'), s.notice);
   $('main').hidden = settingsOpen;
   $('settings').hidden = !settingsOpen;
   document.querySelectorAll('[data-key]').forEach((el) => setText(el, s.hotkeys[el.dataset.key]));
@@ -319,7 +317,7 @@ function render() {
   // Fishing card
   $('fish-card').classList.toggle('live', running);
   setCaption($('fish-state'), captions.fish);
-  $('fish-count').hidden = !s.elapsed && !s.loops && s.fish === 'idle';
+  $('fish-run').hidden = !s.elapsed && !s.loops && s.fish === 'idle';
   setText($('elapsed'), clock(s.elapsed));
   setText($('fish-loops'), count(s.loops));
   setText($('start-label'), s.fish === 'paused' ? 'Resume' : 'Start');
@@ -344,7 +342,7 @@ function render() {
     $('delay-up').disabled = bat.delay >= DELAY_MAX;
   }
   setCaption($('delay-hint'), delayNote ? [delayNote, 'amber']
-    : ['Delay between keys, about ' + (1000 / bat.delay).toFixed(1) + ' keys a second', '']);
+    : ['Delay per key, about ' + (1000 / bat.delay).toFixed(1) + ' keys a second', '']);
   renderToggle('bat-toggle', bat.on, 'switching', !bat.on && blocked.bat);
 
   // Auto clicker card
@@ -378,7 +376,7 @@ function render() {
     setText(btn, on ? 'Press a key…' : s.hotkeys[b.id]);
     btn.setAttribute('aria-label', b.label + ' hotkey, ' + (on ? 'press a key' : s.hotkeys[b.id]));
     btn.classList.toggle('listening', on);
-    setText($('hk-' + b.id), b.desc + (s.game_only.includes(b.id) ? ', in Roblox only' : ''));
+    setText($('hk-' + b.id), b.desc + (s.game_only.includes(b.id) ? ', only in Roblox' : ''));
   }
   $('game-only-tip').hidden = !s.game_only.length;
   setText($('reset-keys'), s.can_undo_reset ? 'Undo reset' : 'Reset defaults');
@@ -395,5 +393,5 @@ async function refresh() {
 window.addEventListener('pywebviewready', () => {
   api = window.pywebview.api;
   refresh();
-  setInterval(refresh, 200);   // ~5 updates a second
+  setInterval(refresh, 200);   // 5 times a second
 });

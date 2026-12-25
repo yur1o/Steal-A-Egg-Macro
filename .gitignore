@@ -2,7 +2,8 @@
 .venv/
 .webview/
 __pycache__/
-config.json
+config.json*
+config.damaged.json
 *.lnk
 
 # Your own rod picture (see README)

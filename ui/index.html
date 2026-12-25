@@ -16,14 +16,14 @@
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
 </svg>
 
-<!-- Small view shown from the moment a mode starts, so the game stays visible. -->
+<!-- Small view while running -->
 <div id="strip" class="strip" hidden>
   <div class="strip-info pywebview-drag-region">
-    <div class="strip-top"><span id="strip-dot" class="pill-dot" aria-hidden="true"></span><strong id="strip-name"></strong><span id="strip-count" class="count"></span></div>
+    <div class="strip-top"><span id="strip-dot" class="dot" aria-hidden="true"></span><strong id="strip-name"></strong><span id="strip-count" class="count"></span></div>
     <span id="strip-status" class="caption" role="status"></span>
     <div id="strip-keys" class="strip-keys" aria-hidden="true"></div>
   </div>
-  <button type="button" id="strip-main" class="icon-btn"><svg aria-hidden="true"><use id="strip-icon" href="#i-pause"/></svg></button>
+  <button type="button" id="strip-main" class="icon-btn start"><svg aria-hidden="true"><use id="strip-icon" href="#i-pause"/></svg></button>
   <button type="button" id="strip-stop" class="icon-btn stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
   <button type="button" id="strip-expand" class="icon-btn plain" aria-label="Show all settings" title="Show all settings"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
 </div>
@@ -33,21 +33,24 @@
   <div class="header">
     <div class="title-row pywebview-drag-region">
       <h1>Steal A Egg Macro</h1>
-      <div id="pill" class="pill"><span class="pill-dot" aria-hidden="true"></span><span id="pill-label">Idle</span></div>
+      <div id="status" class="status"><span class="dot" aria-hidden="true"></span><span id="status-label">Idle</span></div>
     </div>
     <button type="button" id="gear" class="icon-btn plain" aria-label="Hotkeys" title="Hotkeys" aria-pressed="false"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
     <button type="button" class="icon-btn plain" data-win="min" aria-label="Minimize" title="Minimize"><svg aria-hidden="true"><use href="#i-min"/></svg></button>
     <button type="button" class="icon-btn plain close" data-win="close" aria-label="Close macro" title="Close macro"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
 
+  <p id="notice" class="caption red" role="status" hidden></p>
+
   <div id="main" class="body">
     <section id="fish-card" class="card" aria-labelledby="fish-title">
       <div class="col">
-        <div class="row-between">
-          <h2 id="fish-title">Fishing</h2>
-          <span id="fish-count" class="count"><strong id="elapsed">00:00:00</strong> <strong id="fish-loops">0</strong> loops</span>
-        </div>
+        <h2 id="fish-title">Fishing</h2>
         <span id="fish-state" class="caption" role="status">Ready</span>
+      </div>
+      <div id="fish-run" class="run" hidden>
+        <div><strong id="elapsed">00:00:00</strong><span class="caption">Time</span></div>
+        <div><strong id="fish-loops">0</strong><span class="caption">Loops</span></div>
       </div>
       <div class="actions">
         <button type="button" id="btn-start" class="act start"><svg aria-hidden="true"><use href="#i-play"/></svg><span id="start-label">Start</span><kbd data-key="start">F6</kbd></button>
@@ -62,21 +65,23 @@
           <h2 id="bat-title">Bat switcher</h2>
           <span id="bat-count" class="count"><strong id="presses">0</strong> presses <strong id="loops">0</strong> loops</span>
         </div>
-        <span id="bat-state" class="caption" role="status"></span>
+        <div class="row-between">
+          <span id="bat-state" class="caption" role="status"></span>
+          <div class="links">
+            <button type="button" id="select-all" class="link-btn">Select all</button>
+            <button type="button" id="clear-keys" class="link-btn">Clear</button>
+          </div>
+        </div>
       </div>
       <div id="bat-keys" class="key-grid" role="group" aria-label="Keys to switch between"></div>
       <div class="row-between">
         <div class="stepper" role="group" aria-label="Delay between presses">
-          <button type="button" id="delay-down" class="ghost" aria-label="Faster, less delay">−</button>
+          <button type="button" id="delay-down" aria-label="Faster, less delay">−</button>
           <label class="unit"><input id="delay" class="num" type="number" min="50" max="1000" inputmode="numeric" aria-label="Delay in milliseconds" aria-describedby="delay-hint"><span>ms</span></label>
-          <button type="button" id="delay-up" class="ghost" aria-label="Slower, more delay">+</button>
+          <button type="button" id="delay-up" aria-label="Slower, more delay">+</button>
         </div>
-        <div class="row tight">
-          <button type="button" id="select-all" class="ghost link-btn">Select all</button>
-          <button type="button" id="clear-keys" class="ghost link-btn">Clear</button>
-        </div>
+        <span id="delay-hint" class="caption" role="status"></span>
       </div>
-      <span id="delay-hint" class="caption" role="status"></span>
       <button type="button" id="bat-toggle" class="act quiet"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Start switching</span><kbd data-key="bat">F</kbd></button>
     </section>
 
@@ -107,7 +112,7 @@
             <button type="button" id="pos-fixed" role="radio">Fixed spot</button>
           </div>
           <div id="xy" class="row tight xy">
-            <button type="button" id="pick" class="ghost outline small">Pick</button>
+            <button type="button" id="pick" class="outline">Pick</button>
             <label class="unit"><span>X</span><input id="pos-x" class="num" type="number" inputmode="numeric"></label>
             <label class="unit"><span>Y</span><input id="pos-y" class="num" type="number" inputmode="numeric"></label>
           </div>
@@ -123,9 +128,9 @@
       <span id="hint" class="caption" role="status">Click a key to change it</span>
     </div>
     <div id="bindings"></div>
-    <p id="game-only-tip" class="caption">Roblox-only keys can still fire while you type in its chat. F-keys avoid that.</p>
+    <p id="game-only-tip" class="caption">Typing in Roblox chat can set off letter keys and CapsLock. F-keys avoid that.</p>
     <div class="row-between settings-foot">
-      <button type="button" id="reset-keys" class="ghost outline">Reset defaults</button>
+      <button type="button" id="reset-keys" class="outline">Reset defaults</button>
       <button type="button" id="done" class="done">Done</button>
     </div>
   </div>
